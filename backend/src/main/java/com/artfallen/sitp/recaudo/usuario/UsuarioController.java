@@ -1,0 +1,28 @@
+package com.artfallen.sitp.recaudo.usuario;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController @RequestMapping("/api/usuarios")
+public class UsuarioController {
+    private final UsuarioRepository repo;
+    public UsuarioController(UsuarioRepository repo){this.repo=repo;}
+    @GetMapping public List<Usuario> listar(@RequestParam(defaultValue="0") int pagina,
+            @RequestParam(defaultValue="50") int limite) {
+        return repo.findAll(PageRequest.of(Math.max(0,pagina), Math.max(1,Math.min(100,limite)), Sort.by("id"))).getContent();
+    }
+    @GetMapping("/{id}") public Usuario obtener(@PathVariable Long id){
+        return repo.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Usuario inexistente"));
+    }
+    @PostMapping @ResponseStatus(HttpStatus.CREATED)
+    public Usuario crear(@Valid @RequestBody UsuarioInput input){return repo.saveAndFlush(new Usuario(input));}
+    @PutMapping("/{id}") public Usuario editar(@PathVariable Long id,@Valid @RequestBody UsuarioInput input){
+        Usuario u=obtener(id); u.actualizar(input); return repo.saveAndFlush(u);
+    }
+    @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminar(@PathVariable Long id){repo.delete(obtener(id)); repo.flush();}
+}
