@@ -1,39 +1,28 @@
+-- Consultas adicionales sobre datos historicos y recargas simuladas.
 USE sitp_recaudo;
 
--- ==========================================
--- MÓDULO A: Vistas SQL para Reportes
--- ==========================================
+-- Solo se utiliza la relacion conciliada por parada_id. Los registros sin
+-- parada o sin troncal se muestran juntos, sin atribuirlos a una troncal.
 CREATE OR REPLACE VIEW vw_recaudo_por_troncal AS
-SELECT t.nombre AS troncal, COUNT(v.id) AS total_validaciones, SUM(v.valor_cobrado) AS recaudo_total_cop
+SELECT COALESCE(t.nombre, 'Sin conciliar') AS troncal,
+       COUNT(*) AS total_validaciones,
+       COUNT(v.valor_cobrado) AS montos_disponibles,
+       SUM(v.valor_cobrado) AS recaudo_total_cop
 FROM validacion_historica v
-JOIN parada p ON v.parada_origen = p.nombre
-JOIN troncal t ON p.troncal_id = t.id
-WHERE v.valor_cobrado IS NOT NULL
-GROUP BY t.nombre
-ORDER BY recaudo_total_cop DESC;
+LEFT JOIN parada p ON p.id = v.parada_id
+LEFT JOIN troncal t ON t.id = p.troncal_id
+GROUP BY t.id, t.nombre;
 
 CREATE OR REPLACE VIEW vw_resumen_recargas_usuario AS
-SELECT u.nombres, u.apellidos, tar.numero AS numero_tarjeta, COUNT(r.id) AS cantidad_recargas, SUM(r.monto) AS total_recargado, tar.saldo AS saldo_actual
+SELECT u.nombres, u.apellidos, tar.numero AS numero_tarjeta,
+       COUNT(r.id) AS cantidad_recargas,
+       COALESCE(SUM(r.monto), 0) AS total_recargado,
+       tar.saldo AS saldo_actual
 FROM usuario u
-JOIN tarjeta tar ON u.id = tar.usuario_id
-LEFT JOIN recarga r ON tar.id = r.tarjeta_id
-GROUP BY u.id, tar.id
-ORDER BY total_recargado DESC;
+JOIN tarjeta tar ON tar.usuario_id = u.id
+LEFT JOIN recarga r ON r.tarjeta_id = tar.id
+GROUP BY u.id, tar.id;
 
--- ==========================================
--- MÓDULO B: Optimización de Índices
--- ==========================================
-CREATE INDEX idx_hist_cobertura ON validacion_historica (parada_origen, fecha, valor_cobrado);
-
--- ==========================================
--- MÓDULO C: Limpieza de Datos
--- ==========================================
--- (Script de ejemplo para limpiar caracteres extraños en los nombres de paradas)
--- UPDATE validacion_historica SET parada_origen = REPLACE(parada_origen, 'Ã©', 'é') WHERE parada_origen LIKE '%Ã©%';
-
--- ==========================================
--- MÓDULO D: Seguridad y Roles
--- ==========================================
-CREATE USER IF NOT EXISTS 'sitp_operador'@'%' IDENTIFIED BY 'password123';
-GRANT SELECT ON sitp_recaudo.usuario TO 'sitp_operador'@'%';
-FLUSH PRIVILEGES;
+-- Medir el beneficio con datos representativos antes de mantener este indice.
+CREATE INDEX idx_hist_cobertura
+    ON validacion_historica (parada_origen, fecha, valor_cobrado);
