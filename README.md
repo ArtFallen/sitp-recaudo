@@ -55,11 +55,12 @@ sitp-recaudo/
 │   ├── triggers/             # 09_triggers.sql
 │   ├── procedures/           # 10_procedures.sql
 │   ├── security/             # 12_roles.sql
-│   └── tests/                # 07_benchmark.sql, 11_test_negocio.sql
+│   └── tests/                # 07_benchmark.sql, 11_test_negocio.sql, 13_manifiesto_respaldo.sql
 ├── data/raw/                 # Archivos locales, excluidos de Git
 ├── docs/                     # Informe, modelo EER, álgebra y arquitectura
-├── scripts/test-api.ps1      # Prueba integral HTTP
+├── scripts/                  # test-api.ps1, backup.ps1, restore.ps1 y funciones comunes
 ├── compose.yaml
+├── compose.restore.yaml      # Instancia separada para restaurar respaldos
 ├── .env.example
 └── README.md
 ```
@@ -245,6 +246,7 @@ Son mediciones individuales, no promedios. El índice por estación empeoró el 
 - [Álgebra relacional](docs/16_algebra_relacional.md)
 - [Vistas arquitectónicas](docs/17_arquitectura.md)
 - [Referencia de la API](docs/backend-api.md)
+- [Persistencia, respaldo y recuperación](docs/backup-recovery.md)
 - Modelo EER: `docs/modelo_relacional.mwb` y su exportación gráfica.
 
 ## Detener los servicios
@@ -255,4 +257,4 @@ Detener Spring Boot con `Ctrl+C`. Desde la raíz del repositorio:
 docker compose down
 ```
 
-El volumen de MySQL conserva los datos. No utilizar `docker compose down -v` salvo que se desee explícitamente eliminar la base de datos local.
+El volumen de MySQL conserva los datos. No utilizar `docker compose down -v` salvo que se desee explícitamente eliminar la base de datos local. Para crear y restaurar copias, consultar la [guía de respaldo](docs/backup-recovery.md).

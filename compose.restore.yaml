@@ -1,0 +1,27 @@
+# Instancia local y desechable para probar respaldos.
+# Usa otro proyecto, puerto y volumen: nunca toca la base de compose.yaml.
+# La administra scripts/restore.ps1.
+name: sitp-restore
+
+services:
+  mysql:
+    image: mysql:8.4
+    ports:
+      - "127.0.0.1:${RESTORE_PORT:-3308}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Definir MYSQL_ROOT_PASSWORD en .env}
+      MYSQL_DATABASE: sitp_recaudo
+      MYSQL_USER: sitp_app
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Definir MYSQL_PASSWORD en .env}
+    volumes:
+      - mysql_restore_data:/var/lib/mysql
+    healthcheck:
+      # Por TCP: el servidor temporal de inicializacion solo escucha en el socket.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+volumes:
+  mysql_restore_data:
