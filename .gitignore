@@ -28,3 +28,10 @@ replay_pid*
 
 # Raw datasets
 data/raw/
+
+# Database backups
+backups/
+sitp_recaudo_*.sql
+sitp_recaudo_*.sql.partial
+sitp_recaudo_*.sql.sha256
+sitp_recaudo_*.manifest.txt
