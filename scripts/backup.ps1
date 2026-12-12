@@ -28,12 +28,15 @@ $running = @(docker compose @source ps --status running --services)
 if ($running -notcontains 'mysql') { throw 'MySQL no esta en ejecucion. Usar: docker compose up -d' }
 
 $directory = (New-Item -ItemType Directory -Force -Path $OutputDirectory).FullName
-$name = 'sitp_recaudo_{0}' -f (Get-Date -Format 'yyyyMMdd_HHmmss')
+$name = 'sitp_recaudo_{0}_{1}' -f (Get-Date -Format 'yyyyMMdd_HHmmss'), [guid]::NewGuid().ToString('N')
 $backup = Join-Path $directory "$name.sql"
 $partial = "$backup.partial"
 $remote = "/tmp/$name.sql"
 
 try {
+    Write-Host 'Generando manifiesto inicial...'
+    $initialManifest = @(Get-DatabaseManifest -Project $source)
+
     Write-Host 'Generando respaldo...'
     # --single-transaction: copia consistente de InnoDB sin bloquear las tablas.
     # --routines y --triggers: incluyen la logica de negocio almacenada en MySQL.
@@ -52,7 +55,10 @@ try {
     }
 
     Write-Host 'Generando manifiesto...'
-    $manifest = Get-DatabaseManifest -Project $source
+    $manifest = @(Get-DatabaseManifest -Project $source)
+    if (@(Compare-Object -ReferenceObject $initialManifest -DifferenceObject $manifest).Count -gt 0) {
+        throw 'La base cambio durante el respaldo. Detener las escrituras y volver a intentarlo.'
+    }
 
     # El nombre definitivo se asigna al final: un .sql siempre es un respaldo completo.
     $hash = (Get-FileHash -LiteralPath $partial -Algorithm SHA256).Hash.ToLowerInvariant()
