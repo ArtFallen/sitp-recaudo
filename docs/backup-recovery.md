@@ -37,7 +37,7 @@ Los tres se deben conservar juntos. Opciones principales de `mysqldump`:
 | `--default-character-set=utf8mb4` | Conserva tildes y caracteres especiales |
 | `--set-gtid-purged=OFF`, `--no-tablespaces` | Omiten información propia del servidor de origen |
 
-No cambiar el esquema ni registrar operaciones durante el respaldo. `--single-transaction` no protege frente a `ALTER`, `CREATE` o `DROP`, y el manifiesto se calcula justo después de la copia: si entran movimientos entre ambos, la restauración informará diferencias.
+No cambiar el esquema ni registrar operaciones durante el respaldo. `--single-transaction` no protege frente a `ALTER`, `CREATE` o `DROP`. El script compara manifiestos antes y después de la copia y la rechaza si detecta cambios; esta comprobación no garantiza detectar todas las escrituras concurrentes, por lo que es necesario mantener la base sin escrituras durante toda la operación.
 
 ## Restaurar
 
