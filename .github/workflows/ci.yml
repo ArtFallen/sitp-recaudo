@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_ROOT_HOST: "%"
+          MYSQL_DATABASE: sitp_recaudo
+          MYSQL_USER: sitp_app
+          MYSQL_PASSWORD: ci_app_password
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --user=root --password=ci_root_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=30
+
+    env:
+      DB_PASSWORD: ci_app_password
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Initialize and test MySQL
+        shell: bash
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          mysql() {
+            docker exec -i -e MYSQL_PWD=ci_root_password "$MYSQL_CONTAINER" \
+              mysql -u root --default-character-set=utf8mb4 sitp_recaudo "$@"
+          }
+
+          mysql < database/schema/01_schema.sql
+          mysql < database/seeds/02_seed_demo.sql
+          mysql -e "INSERT INTO validacion_historica (archivo_origen, fila_origen, fecha, parada_origen)
+                    SELECT 'ci-fixture', id, '2026-11-28 07:00:00', codigo FROM parada"
+          for file in database/queries/04_queries.sql database/views/05_views.sql \
+                      database/indexes/06_indexes.sql database/functions/08_functions.sql \
+                      database/triggers/09_triggers.sql database/procedures/10_procedures.sql \
+                      database/tests/11_test_negocio.sql; do
+            echo "Running $file"
+            mysql < "$file"
+          done
+          mysql < database/security/12_roles.sql > /dev/null
+
+      - name: Build and run Maven tests
+        working-directory: backend
+        run: bash ./mvnw --batch-mode --no-transfer-progress verify
+
+      - name: Run HTTP integration test
+        shell: bash
+        run: |
+          java -jar backend/target/backend-0.0.1-SNAPSHOT.jar > "$RUNNER_TEMP/sitp-api.log" 2>&1 &
+          api_pid=$!
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              cat "$RUNNER_TEMP/sitp-api.log"
+            fi
+            kill "$api_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          ready=false
+          for attempt in {1..60}; do
+            if curl --silent --fail http://127.0.0.1:8080/api/tipos-tarjeta > /dev/null; then
+              ready=true
+              break
+            fi
+            if ! kill -0 "$api_pid" 2>/dev/null; then
+              echo "API exited before becoming ready."
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            echo "API did not become ready in time."
+            exit 1
+          fi
+          pwsh -NoProfile -File scripts/test-api.ps1
