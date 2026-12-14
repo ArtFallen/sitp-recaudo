@@ -285,9 +285,11 @@ El script opcional `scripts/mejoras_analitica.sql` añade dos vistas y un índic
 |---|---|
 | `vw_recaudo_por_troncal` | Agrupa validaciones históricas por troncal e informa cuántas tienen monto disponible. |
 | `vw_resumen_recargas_usuario` | Resume recargas y saldo de las tarjetas asociadas a usuarios. |
-| `idx_hist_cobertura` | Índice sobre parada de origen, fecha y valor cobrado; su beneficio debe medirse con datos representativos. |
+| `idx_hist_cobertura` | Índice sobre parada de origen, fecha y valor cobrado; reemplaza a `idx_hist_parada_fecha`. |
 
-La primera vista usa `parada_id` para relacionar el histórico con el catálogo: las filas sin parada conciliada o sin troncal se agrupan como **Sin conciliar**, sin inferir correspondencias por nombre. Los montos ausentes no se cuentan como montos disponibles. Son vistas SQL adicionales, no rutas nuevas de la API; el script de roles no les asigna permisos específicos a `sitp_app`.
+La primera vista usa `parada_id` para relacionar el histórico con el catálogo: las filas sin parada conciliada o sin troncal se agrupan como **Sin conciliar**, sin inferir correspondencias por nombre. Los montos ausentes no se cuentan como montos disponibles. Son vistas SQL adicionales, no rutas nuevas de la API. El script 16 da acceso de lectura a `vw_recaudo_por_troncal` al analista; `vw_resumen_recargas_usuario` contiene nombres y queda solo para administración.
+
+Las consultas Q9 a Q12, la vista `vw_resumen_analitico` y la medición del índice se explican en [Analítica del histórico](docs/analitica.md).
 
 ## API REST
 
@@ -357,7 +359,7 @@ La comparación siguiente muestra el efecto observado al crear índices para tre
 | Estación y rango temporal | 1119 | 2433 | 0,46× |
 | Tarjeta y rango temporal | 1215 | 1,08 | 1125× |
 
-Son mediciones individuales, no promedios. El índice por estación empeoró el rendimiento en esa prueba; el módulo opcional incluye un índice de cobertura con `valor_cobrado`, pero esta tabla no mide su efecto. Hay que repetir las mediciones con datos representativos: los resultados dependen del hardware, la caché y el plan de ejecución.
+Son mediciones individuales, no promedios. El índice por estación empeoró el rendimiento en esa prueba. Con el índice de cobertura la misma consulta bajó a una mediana de 55 ms, según la [medición posterior](docs/analitica.md). Los resultados dependen del hardware, la caché y el plan de ejecución.
 
 ## Seguridad y limitaciones
 
@@ -377,6 +379,7 @@ Son mediciones individuales, no promedios. El índice por estación empeoró el 
 | [Vistas arquitectónicas](docs/17_arquitectura.md) | Descomposición, componentes, conexiones y modelado. |
 | [Referencia de la API](docs/backend-api.md) | Rutas, ejemplos JSON y códigos HTTP. |
 | [Persistencia, respaldo y recuperación](docs/backup-recovery.md) | Copias, restauración, verificación y límites de seguridad. |
+| [Analítica del histórico](docs/analitica.md) | Consultas de ventana, vista de resumen y medición del índice de cobertura. |
 | [Modelo EER para Workbench](docs/modelo_relacional.mwb) · [Imagen del modelo](docs/modelo_relacional.png) | Diseño relacional en formato editable y gráfico. |
 
 ## Detener los servicios
