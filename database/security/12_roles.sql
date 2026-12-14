@@ -24,6 +24,8 @@ SELECT DATE(fecha) AS dia, parada_origen, COUNT(*) AS validaciones,
        COUNT(valor_cobrado) AS montos_disponibles, SUM(valor_cobrado) AS recaudo_cop
 FROM validacion_historica GROUP BY DATE(fecha), parada_origen;
 
+-- ROLES: gestor (usuarios), operador (tarjetas y recargas) y analista (demanda).
+-- Cada uno recibe solo los permisos que necesita.
 CREATE ROLE IF NOT EXISTS 'rol_gestor'@'%', 'rol_operador'@'%', 'rol_analista'@'%';
 
 -- Gestor: CRUD de titulares; lectura de catalogos de transporte.
@@ -63,9 +65,11 @@ GRANT SELECT ON sitp_recaudo.ruta_parada TO 'rol_analista'@'%';
 CREATE USER IF NOT EXISTS 'sitp_gestor'@'%' IDENTIFIED BY RANDOM PASSWORD;
 CREATE USER IF NOT EXISTS 'sitp_operador'@'%' IDENTIFIED BY RANDOM PASSWORD;
 CREATE USER IF NOT EXISTS 'sitp_analista'@'%' IDENTIFIED BY RANDOM PASSWORD;
+-- Asigna a cada usuario su rol.
 GRANT 'rol_gestor'@'%' TO 'sitp_gestor'@'%';
 GRANT 'rol_operador'@'%' TO 'sitp_operador'@'%';
 GRANT 'rol_analista'@'%' TO 'sitp_analista'@'%';
+-- Activa el rol apenas el usuario inicia sesion.
 SET DEFAULT ROLE 'rol_gestor'@'%' TO 'sitp_gestor'@'%';
 SET DEFAULT ROLE 'rol_operador'@'%' TO 'sitp_operador'@'%';
 SET DEFAULT ROLE 'rol_analista'@'%' TO 'sitp_analista'@'%';
