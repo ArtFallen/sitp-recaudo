@@ -5,12 +5,14 @@ SET NAMES utf8mb4;
 USE sitp_recaudo;
 
 -- 1. Transporte
+-- Tabla TRONCAL: corredores de TransMilenio (catalogo).
 CREATE TABLE IF NOT EXISTS troncal (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     codigo VARCHAR(30) NOT NULL UNIQUE,
     nombre VARCHAR(150) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Tabla PARADA: estaciones, portales, paraderos y cable. Puede pertenecer a una troncal.
 CREATE TABLE IF NOT EXISTS parada (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     codigo VARCHAR(60) NOT NULL UNIQUE,
@@ -25,6 +27,7 @@ CREATE TABLE IF NOT EXISTS parada (
     CONSTRAINT ck_parada_longitud CHECK (longitud BETWEEN -180 AND 180)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Tabla RUTA: servicios que se pueden tomar y si son troncales, zonales, duales o de cable.
 CREATE TABLE IF NOT EXISTS ruta (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     codigo VARCHAR(60) NOT NULL UNIQUE,
@@ -33,6 +36,8 @@ CREATE TABLE IF NOT EXISTS ruta (
     activa BOOLEAN NOT NULL DEFAULT TRUE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Tabla RUTA_PARADA: relacion de muchos a muchos (N:M) entre ruta y parada.
+-- La clave combina ruta, sentido y orden, asi que tambien guarda el recorrido.
 CREATE TABLE IF NOT EXISTS ruta_parada (
     ruta_id BIGINT UNSIGNED NOT NULL,
     sentido VARCHAR(40) NOT NULL DEFAULT 'IDA',
@@ -44,6 +49,7 @@ CREATE TABLE IF NOT EXISTS ruta_parada (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 2. Recaudo simulado
+-- Tabla USUARIO: titulares de las tarjetas personalizadas. No se repite el documento.
 CREATE TABLE IF NOT EXISTS usuario (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     tipo_documento VARCHAR(12) NOT NULL,
@@ -55,6 +61,7 @@ CREATE TABLE IF NOT EXISTS usuario (
     CONSTRAINT uq_usuario_documento UNIQUE (tipo_documento, numero_documento)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Tabla TIPO_TARJETA: basica o personalizada. requiere_usuario dice si necesita titular.
 CREATE TABLE IF NOT EXISTS tipo_tarjeta (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     codigo VARCHAR(30) NOT NULL UNIQUE,
@@ -62,6 +69,7 @@ CREATE TABLE IF NOT EXISTS tipo_tarjeta (
     requiere_usuario BOOLEAN NOT NULL DEFAULT FALSE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Tabla TARJETA: numero, titular, saldo y estado. El CHECK no deja que el saldo sea negativo.
 CREATE TABLE IF NOT EXISTS tarjeta (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     numero VARCHAR(64) NOT NULL UNIQUE,
@@ -75,6 +83,7 @@ CREATE TABLE IF NOT EXISTS tarjeta (
     CONSTRAINT ck_tarjeta_saldo CHECK (saldo >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Tabla PUNTO_RECARGA: lugares donde se puede recargar.
 CREATE TABLE IF NOT EXISTS punto_recarga (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     codigo VARCHAR(60) NOT NULL UNIQUE,
@@ -85,6 +94,7 @@ CREATE TABLE IF NOT EXISTS punto_recarga (
     CONSTRAINT fk_punto_recarga_parada FOREIGN KEY (parada_id) REFERENCES parada(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Tabla TARIFA: valor pleno, valor de transbordo, minutos de la ventana y fechas de vigencia.
 CREATE TABLE IF NOT EXISTS tarifa (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     tipo_tarjeta_id BIGINT UNSIGNED NOT NULL,
@@ -101,6 +111,7 @@ CREATE TABLE IF NOT EXISTS tarifa (
     CONSTRAINT ck_tarifa_vigencia CHECK (vigente_hasta IS NULL OR vigente_hasta > vigente_desde)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Tabla RECARGA: una fila por cada recarga. El saldo lo sube el trigger trg_recarga_bi.
 CREATE TABLE IF NOT EXISTS recarga (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     tarjeta_id BIGINT UNSIGNED NOT NULL,
@@ -112,6 +123,8 @@ CREATE TABLE IF NOT EXISTS recarga (
     CONSTRAINT ck_recarga_monto CHECK (monto > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Tabla VALIDACION: una fila por cada viaje simulado, con lo que se cobro
+-- y el saldo antes y despues. Esos valores los calcula el trigger trg_validacion_bi.
 CREATE TABLE IF NOT EXISTS validacion (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     tarjeta_id BIGINT UNSIGNED NOT NULL,
@@ -136,6 +149,7 @@ CREATE TABLE IF NOT EXISTS validacion (
 
 -- 3. Validaciones historicas: sin FK a tarjetas simuladas ni efecto en sus saldos.
 -- Campos de origen conservados para reconciliar con el catalogo de transporte.
+-- Tabla VALIDACION_HISTORICA: validaciones reales importadas del archivo de TransMilenio.
 CREATE TABLE IF NOT EXISTS validacion_historica (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     archivo_origen VARCHAR(255) NOT NULL,
